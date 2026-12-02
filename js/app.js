@@ -77,6 +77,75 @@
     return parseFloat(s);
   }
 
+  // 答えが分数か（解答の表示に「/」や分数のHTMLがある）
+  function isFracAnswer(a) {
+    return !!a.text && /\/|class="frac"/.test(String(a.text));
+  }
+
+  // 解答欄：ふつうの入力と、分数の入力（整数・分子・分母）を切りかえられる
+  // スマホの数字キーボードでは「/」「と」が打てないため、分数は3つの枠に分けて入れる
+  function answerField(opts) {
+    var label = opts.label || "答え";
+    var frac = !!opts.frac;
+    var onChange = opts.onChange || function () {};
+    var wrap = el("span", { class: "answer-field" });
+    var plain = el("input", { type: "text", inputmode: "decimal", placeholder: "答え", "aria-label": label });
+    var whole = el("input", { type: "text", inputmode: "numeric", class: "fi-whole", placeholder: "整数", "aria-label": label + "（整数の部分）" });
+    var num = el("input", { type: "text", inputmode: "numeric", class: "fi-num", placeholder: "分子", "aria-label": label + "（分子）" });
+    var den = el("input", { type: "text", inputmode: "numeric", class: "fi-den", placeholder: "分母", "aria-label": label + "（分母）" });
+    var fracBox = el("span", { class: "frac-input" }, [
+      whole,
+      el("span", { class: "fi-to", text: "と" }),
+      el("span", { class: "fi-stack" }, [num, el("span", { class: "fi-bar" }), den]),
+    ]);
+    var toggle = el("button", { type: "button", class: "btn ghost fi-toggle" });
+
+    function value() {
+      if (!frac) return plain.value;
+      var w = whole.value.trim(), n = num.value.trim(), d = den.value.trim();
+      if (!n && !d) return w;
+      if (!n || !d) return "";
+      return (w ? w + "と" : "") + n + "/" + d;
+    }
+    function show() {
+      plain.style.display = frac ? "none" : "";
+      fracBox.style.display = frac ? "" : "none";
+      toggle.textContent = frac ? "ふつうの入力にする" : "分数で入力";
+    }
+    // 初期値（「16と4/11」「3/4」「2.5」など）を枠に入れる
+    function setValue(v) {
+      v = v || "";
+      var m = String(v).match(/^\s*(?:(\d+)\s*と\s*)?(\d+)\s*\/\s*(\d+)\s*$/);
+      if (frac && m) { whole.value = m[1] || ""; num.value = m[2]; den.value = m[3]; }
+      else if (frac) { whole.value = v; }
+      else plain.value = v;
+    }
+    [plain, whole, num, den].forEach(function (i) {
+      i.addEventListener("input", function () { onChange(value()); });
+    });
+    toggle.addEventListener("click", function () {
+      var v = value();
+      frac = !frac;
+      plain.value = whole.value = num.value = den.value = "";
+      setValue(v);
+      show();
+      (frac ? (whole.value ? num : whole) : plain).focus();
+      onChange(value());
+    });
+    setValue(opts.value);
+    show();
+    wrap.appendChild(plain);
+    wrap.appendChild(fracBox);
+    if (opts.unit) wrap.appendChild(el("span", { class: "unit", text: opts.unit }));
+    wrap.appendChild(toggle);
+    return {
+      node: wrap,
+      value: value,
+      focus: function () { (frac ? whole : plain).focus({ preventScroll: true }); },
+      disable: function () { [plain, whole, num, den, toggle].forEach(function (i) { i.disabled = true; }); },
+    };
+  }
+
   // ---------- 図 ----------
 
   function tenbinSvg(f) {
@@ -200,19 +269,19 @@
     ]));
 
     // 解答欄
-    var input = el("input", { type: "text", inputmode: "decimal", placeholder: "答え", "aria-label": "答え" });
+    var field = answerField({ frac: isFracAnswer(p.answer), unit: p.answer.unit });
     var form = el("form", {
       class: "answer",
       onsubmit: function (e) {
         e.preventDefault();
-        var v = parseAnswer(input.value);
+        var v = parseAnswer(field.value());
         if (isNaN(v)) return;
         var ok = Math.abs(v - p.answer.value) < 1e-6;
         cur.result = ok ? "ok" : "ng";
         onAnswer(ok);
         render();
       },
-    }, [input, el("span", { class: "unit", text: p.answer.unit }), el("button", { class: "btn primary", type: "submit", text: "答え合わせ" })]);
+    }, [field.node, el("button", { class: "btn primary", type: "submit", text: "答え合わせ" })]);
     app.appendChild(form);
 
     if (cur.result === "ok") {
@@ -263,7 +332,7 @@
     }
     app.appendChild(exp);
 
-    if (cur.focus !== false) input.focus({ preventScroll: true });
+    if (cur.focus !== false) field.focus();
     cur.focus = false;
   }
 
@@ -439,16 +508,23 @@
     var m = state.mock;
     m.problems.forEach(function (p, i) {
       var head = (i < 5 ? "大問1 (" + (i + 1) + ")" : "大問2 (" + (i - 4) + ")") + "　" + p.title;
-      var input = el("input", { type: "text", inputmode: "decimal", placeholder: "答え", "aria-label": "答え" + (i + 1) });
-      if (m.inputs[i] != null) input.value = m.inputs[i];
-      input.addEventListener("input", function () { m.inputs[i] = input.value; });
+      if (m.fracMode == null) m.fracMode = [];
+      if (m.fracMode[i] == null) m.fracMode[i] = isFracAnswer(p.answer);
+      var field = answerField({
+        label: "答え" + (i + 1),
+        frac: m.fracMode[i],
+        unit: p.answer.unit,
+        value: m.inputs[i],
+        onChange: function (v) { m.inputs[i] = v; },
+      });
+      field.node.querySelector(".fi-toggle").addEventListener("click", function () { m.fracMode[i] = !m.fracMode[i]; });
       var box = el("section", { class: "problem mock-q" + (m.graded ? (m.ok[i] ? " ok" : " ng") : "") }, [
         el("div", { class: "card-top" }, [el("span", { class: "num", text: head }), m.graded ? el("span", { class: "badge " + (m.ok[i] ? "ok" : "try"), text: m.ok[i] ? "○" : "×" }) : null]),
         el("div", { class: "question", html: p.questionHtml }),
-        el("div", { class: "answer" }, [input, el("span", { class: "unit", text: p.answer.unit })]),
+        el("div", { class: "answer" }, [field.node]),
       ]);
       if (m.graded) {
-        input.disabled = true;
+        field.disable();
         box.appendChild(el("p", { class: "final", html: "答え：<b>" + (p.answer.text || p.answer.value) + p.answer.unit + "</b>" }));
         var det = el("details", { class: "mock-exp" }, [el("summary", { text: "解き方を見る" })]);
         p.steps.forEach(function (st) { det.appendChild(el("div", { class: "step-body", html: "<b>" + st.title + "</b>　" + st.html })); });

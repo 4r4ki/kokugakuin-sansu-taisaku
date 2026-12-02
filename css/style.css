@@ -335,3 +335,12 @@ body[data-section="exam"] {
 .mock-q .answer { margin-top: 8px; }
 .mock-exp summary { cursor: pointer; color: var(--accent); }
 .mock-exp .step-body { margin: 6px 0; }
+
+/* 分数の入力欄（整数 と 分子/分母） */
+.answer-field { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.frac-input { display: inline-flex; align-items: center; gap: 6px; }
+.answer .frac-input input { width: 64px; text-align: center; padding: 4px 6px; }
+.fi-to { font-weight: bold; }
+.fi-stack { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; }
+.fi-bar { display: block; width: 72px; height: 2px; background: var(--text); }
+.fi-toggle { font-size: 0.9rem; padding: 4px 10px; }
