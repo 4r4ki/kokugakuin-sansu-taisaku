@@ -5068,6 +5068,9 @@
     },
   ];
 
+  // 追加分（hard-extra-*.js）は more の最後につなげる（id は続き番号）
+  more = more.concat(window.HARD_EXTRA || []);
+
   more.forEach(function (p, i) {
     p.id = 60 + i;
   });
