@@ -5080,6 +5080,15 @@
   list.concat(more).forEach(function (p) {
     if (order.indexOf(p.category) < 0) order.push(p.category);
   });
+  // 新しい分野は近い分野のあとに置く
+  function placeAfter(cat, after) {
+    var i = order.indexOf(cat);
+    if (i < 0 || order.indexOf(after) < 0) return;
+    order.splice(i, 1);
+    order.splice(order.indexOf(after) + 1, 0, cat);
+  }
+  placeAfter("平面図形", "面積");
+  placeAfter("論理・推理", "数の性質");
   var all = [];
   order.forEach(function (c) {
     list.concat(more).forEach(function (p) {
