@@ -23,7 +23,7 @@
     hard: { list: window.HARD_PROBLEMS, prefix: "h", view: "hard", label: "難問",
       lead: "角度・面積・特殊算・速さ・売買損益などの難問です。図や表をかいて、じっくり考えよう。答えが分数のときは「3/11」や「16と4/11」のように入力できます。" },
     std: { list: window.STD_PROBLEMS, prefix: "s", view: "std", label: "入試対策",
-      lead: "大問3（図形：角度・長さ・面積・体積）と、大問4・5（文章題を記述形式で）の標準問題です。文章題は、解説の最後の「記述の答案例」と見くらべて、式と考え方を書く練習をしよう。書き方は「記述のコツ」で練習できます。" },
+      lead: "大問3（図形：角度・長さ・面積・体積）と、大問4・5（文章題を記述形式で）の標準問題です。文章題は、解説の最後の「記述の答案例」と見くらべて、式と考え方を書く練習をしよう。書き方は、上の「記述のコツ」で練習できます。" },
   };
   var record = loadRecord();
 
@@ -355,6 +355,12 @@
     });
 
     if (state.set === "hard" && window.GUIDES && GUIDES[p.category]) app.appendChild(guideLink(p.category));
+    if (p.kj) {
+      app.appendChild(el("button", { class: "guide-link", onclick: function () { state.view = "examtips"; render(); window.scrollTo(0, 0); } }, [
+        el("span", { class: "guide-link-title", text: "記述のコツで書き方を練習する →" }),
+        el("span", { class: "guide-link-desc", text: "わるい例とよい例、書き出しの言葉、6つの練習" }),
+      ]));
+    }
 
     // 前後
     var nav = el("div", { class: "row pager" });
@@ -922,12 +928,13 @@
   // いま表示しているコーナー（濃度マスター / 難問チャレンジ）
   function currentSection() {
     if (state.view === "hard" || state.view === "guide") return "hard";
+    if (state.view === "examtips") return "kijutsu";
     if (EXAM_VIEWS.indexOf(state.view) >= 0) return "exam";
     if (state.view === "problem") return state.set === "std" ? "exam" : state.set;
     return "noudo";
   }
 
-  var EXAM_VIEWS = ["calc", "fill", "std", "mock", "examtips"];
+  var EXAM_VIEWS = ["calc", "fill", "std", "mock"];
 
   function render() {
     app.innerHTML = "";
@@ -957,7 +964,7 @@
 
   document.querySelectorAll(".section-tab").forEach(function (t) {
     t.addEventListener("click", function () {
-      state.view = { hard: "hard", exam: "calc" }[t.getAttribute("data-section")] || "list";
+      state.view = { hard: "hard", exam: "calc", kijutsu: "examtips" }[t.getAttribute("data-section")] || "list";
       render();
     });
   });

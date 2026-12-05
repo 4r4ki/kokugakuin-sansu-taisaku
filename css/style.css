@@ -394,3 +394,15 @@ body[data-section="exam"] {
 .kt-select { font: inherit; max-width: 100%; padding: 2px 4px; border: 2px solid var(--text); border-radius: 4px; background: var(--panel); color: var(--text); }
 .kt-select.ok { border-color: var(--ok); background: var(--ok-soft); }
 .kt-select.ng { border-color: var(--ng); background: var(--ng-soft); }
+
+/* 記述のコツは紫で区別する */
+body[data-section="kijutsu"] {
+  --accent: #7c3aed;
+  --accent-soft: #f1eafe;
+}
+@media (prefers-color-scheme: dark) {
+  body[data-section="kijutsu"] {
+    --accent: #b794ff;
+    --accent-soft: #2e2346;
+  }
+}
