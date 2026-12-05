@@ -23,7 +23,7 @@
     hard: { list: window.HARD_PROBLEMS, prefix: "h", view: "hard", label: "難問",
       lead: "角度・面積・特殊算・速さ・売買損益などの難問です。図や表をかいて、じっくり考えよう。答えが分数のときは「3/11」や「16と4/11」のように入力できます。" },
     std: { list: window.STD_PROBLEMS, prefix: "s", view: "std", label: "入試対策",
-      lead: "大問3（図形：角度・長さ・面積・体積）と、大問4・5（文章題を記述形式で）の標準問題です。文章題は、解説の最後の「記述の答案例」と見くらべて、式と考え方を書く練習をしよう。" },
+      lead: "大問3（図形：角度・長さ・面積・体積）と、大問4・5（文章題を記述形式で）の標準問題です。文章題は、解説の最後の「記述の答案例」と見くらべて、式と考え方を書く練習をしよう。書き方は、上の「記述のコツ」で練習できます。" },
   };
   var record = loadRecord();
 
@@ -355,6 +355,12 @@
     });
 
     if (state.set === "hard" && window.GUIDES && GUIDES[p.category]) app.appendChild(guideLink(p.category));
+    if (p.kj) {
+      app.appendChild(el("button", { class: "guide-link", onclick: function () { state.view = "examtips"; render(); window.scrollTo(0, 0); } }, [
+        el("span", { class: "guide-link-title", text: "記述のコツで書き方を練習する →" }),
+        el("span", { class: "guide-link-desc", text: "わるい例とよい例、書き出しの言葉、6つの練習" }),
+      ]));
+    }
 
     // 前後
     var nav = el("div", { class: "row pager" });
@@ -562,12 +568,332 @@
     }
   }
 
-  // ---------- 記述のコツ（入試対策） ----------
+  // ---------- 記述のコツ（入試対策）：説明と、その場でできる練習 ----------
+  // 練習は6種類：which（よい書き方はどっち）・words（言葉をおぎなう）・start（書き出しを選ぶ）
+  //              order（流れを並べる）・fill（式の答えをうめる）・self（自分で書いて自己採点）
+  // 記録は record["k" + 問題の id] に { words, start, order, fill, self } を入れる
+
+  var KJ_PREFIX = "k";
+  // 「＝」のあとの数（比の「3：4」はのぞく）を穴にする
+  var KJ_BLANK = /＝\s*(\d+(?:\.\d+)?(?:\/\d+)?)(?![\d：.\/])/g;
+  var KJ_RUBRIC = [
+    "何を求める式か、言葉を書いた（「〜は」「全部〜だとすると」など）",
+    "考え方のポイント（型）が書けた",
+    "1行に1つの式で、上から順に書いた",
+    "式の答えに、単位を（　）で書いた",
+    "最後に「答え」を単位つきで書いた",
+  ];
+
+  function kjList() {
+    return window.STD_PROBLEMS.filter(function (p) { return p.kj; });
+  }
+  function kjRec(p) {
+    return record[KJ_PREFIX + p.id] || {};
+  }
+  function kjSave(p, key, v) {
+    var r = kjRec(p);
+    r[key] = v;
+    record[KJ_PREFIX + p.id] = r;
+    saveRecord();
+  }
+  function kjLines(p) {
+    return p.kj.lines.map(function (s) { return s.replace(/^~/, ""); });
+  }
+  // 入れかえてもよい行は同じ組（「~」つきの行は前の行と同じ組）
+  function kjGroups(p) {
+    var g = [];
+    p.kj.lines.forEach(function (s, i) { g.push(i && s.charAt(0) === "~" ? g[i - 1] : i); });
+    return g;
+  }
+  // 問題ごとに決まった並べ方でまぜる（もとの順のままにはしない）
+  function kjShuffle(n, seed) {
+    var a = [], x = seed * 9301 + 49297;
+    for (var i = 0; i < n; i++) a.push(i);
+    for (i = n - 1; i > 0; i--) {
+      x = (x * 9301 + 49297) % 233280;
+      var j = Math.floor((x / 233280) * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    if (n > 1 && a.every(function (v, i) { return v === i; })) a.push(a.shift());
+    return a;
+  }
+  // 「言葉　式」の行を、言葉と式に分ける（式に「＝」があるものだけ）
+  function kjSplit(line) {
+    var k = line.indexOf("　");
+    if (k < 1) return null;
+    var w = line.slice(0, k), f = line.slice(k + 1);
+    return f.indexOf("＝") >= 0 ? { words: w, formula: f } : null;
+  }
+  function kjSheet(lines, ans) {
+    return el("div", { class: "kijutsu" }, lines.map(function (s) { return el("div", { text: s }); })
+      .concat([el("div", { class: "kj-ans", text: "答え　" + ans })]));
+  }
+
+  // 練習ごとに使える問題
+  var KT_FILTER = {
+    words: function (p) { return kjLines(p).filter(kjSplit).length >= 2; },
+    start: function (p) { return window.KJ_KATA && KJ_KATA[p.kjType]; },
+  };
+  var KT_NAMES = { words: "言葉をおぎなおう", start: "書き出しを選ぼう", order: "流れを並べよう", fill: "式の答えをうめよう", self: "自分で書いて自己採点" };
+
+  function ktState(key) {
+    if (!state.kt) state.kt = {};
+    if (!state.kt[key]) state.kt[key] = { i: 0 };
+    return state.kt[key];
+  }
+
+  // 問題を使う練習の外わく（問題文・別の問題へ・できた数）
+  function ktFrame(key, body) {
+    var s = ktState(key);
+    var list = kjList().filter(KT_FILTER[key] || function () { return true; });
+    var p = list[s.i % list.length];
+    var done = list.filter(function (q) { var r = kjRec(q); return key === "self" ? r.self != null : r[key]; }).length;
+    var box = el("div", { class: "kt-practice" }, [
+      el("div", { class: "kt-head" }, [
+        el("span", { class: "kt-tag", text: "練習" }),
+        el("b", { text: KT_NAMES[key] }),
+        el("span", { class: "kj-note", text: "できた問題 " + done + " / " + list.length }),
+      ]),
+      el("div", { class: "kt-q" }, [
+        el("div", { class: "kj-note", text: "問題 " + ((s.i % list.length) + 1) + " / " + list.length + "　" + p.title + (kjRec(p)[key] != null && kjRec(p)[key] !== false ? "　✔" : "") }),
+        el("div", { text: p.question }),
+        figure(p.fig),
+      ]),
+    ]);
+    body(box, p, s);
+    box.appendChild(el("div", { class: "row kt-nav" }, [
+      el("button", { class: "btn ghost", text: "← 前の問題", onclick: function () { state.kt[key] = { i: (s.i + list.length - 1) % list.length }; render(); } }),
+      el("button", { class: "btn ghost", text: "別の問題 →", onclick: function () { state.kt[key] = { i: s.i + 1 }; render(); } }),
+    ]));
+    return box;
+  }
+
+  // 練習：よい書き方はどっち？
+  function ktWhich() {
+    var s = ktState("which"), Q = window.KJ_WHICH, q = Q[s.i % Q.length];
+    var box = el("div", { class: "kt-practice" }, [
+      el("div", { class: "kt-head" }, [el("span", { class: "kt-tag", text: "練習" }), el("b", { text: "よい書き方はどっち？" }),
+        el("span", { class: "kj-note", text: (s.i % Q.length + 1) + " / " + Q.length })]),
+      el("div", { class: "kt-q", text: q.q + "として、よい書き方はどちらですか。" }),
+    ]);
+    var opts = el("div", { class: "kj-choices" });
+    q.a.forEach(function (t, i) {
+      var cls = "kj-line";
+      if (s.picked != null) cls += i === q.ok ? " ok" : i === s.picked ? " ng" : "";
+      opts.appendChild(el("button", { class: cls, text: t, onclick: function () { if (s.picked == null) { s.picked = i; render(); } } }));
+    });
+    box.appendChild(opts);
+    if (s.picked != null) {
+      box.appendChild(el("div", { class: "result " + (s.picked === q.ok ? "ok" : "ng"), text: (s.picked === q.ok ? "正解！ " : "ざんねん。") + q.why }));
+      box.appendChild(el("div", { class: "row" }, [
+        el("button", { class: "btn primary", text: "次の問題 →", onclick: function () { state.kt.which = { i: s.i + 1 }; render(); } }),
+      ]));
+    }
+    return box;
+  }
+
+  // 練習：言葉をおぎなおう（式の前に「何を求めたか」の言葉を選ぶ）
+  function ktWords() {
+    return ktFrame("words", function (box, p, s) {
+      var lines = kjLines(p), parts = lines.map(kjSplit);
+      var choices = [];
+      parts.forEach(function (x) { if (x) choices.push(x.words); });
+      var order = kjShuffle(choices.length, p.id + 7);
+      if (!s.sel) s.sel = {};
+      box.appendChild(el("p", { class: "kj-howto", text: "式だけの答案です。それぞれの式の前に入る言葉を選ぼう。" }));
+      var sheet = el("div", { class: "kijutsu kj-sheet" }), allOk = true;
+      parts.forEach(function (x, li) {
+        if (!x) { sheet.appendChild(el("div", { text: lines[li] })); return; }
+        var sel = el("select", { class: "kt-select" + (s.checked ? (s.sel[li] === x.words ? " ok" : " ng") : ""), "aria-label": (li + 1) + "行目の言葉" });
+        sel.appendChild(el("option", { value: "", text: "（言葉を選ぶ）" }));
+        order.forEach(function (oi) { sel.appendChild(el("option", { value: choices[oi], text: choices[oi] })); });
+        sel.value = s.sel[li] || "";
+        sel.addEventListener("change", function () { s.sel[li] = sel.value; });
+        if (s.sel[li] !== x.words) allOk = false;
+        sheet.appendChild(el("div", { class: "kt-wline" }, [sel, el("span", { text: x.formula })]));
+      });
+      sheet.appendChild(el("div", { class: "kj-ans", text: "答え　" + p.kj.ans }));
+      box.appendChild(sheet);
+      if (s.checked) box.appendChild(el("div", { class: "result " + (allOk ? "ok" : "ng"), text: allOk ? "正解！ 言葉があると、式が何を求めているのかがよくわかるね。" : "赤いところをもう一度考えよう。式に出てくる数が、前の行のどの答えかを見るとわかるよ。" }));
+      box.appendChild(el("div", { class: "row" }, [el("button", { class: "btn primary", text: "答え合わせ", onclick: function () {
+        s.checked = true;
+        var ok = parts.every(function (x, li) { return !x || s.sel[li] === x.words; });
+        if (ok) kjSave(p, "words", true);
+        render();
+      } })]));
+    });
+  }
+
+  // 練習：書き出しを選ぼう（問題の種類の「型」）
+  function ktStart() {
+    return ktFrame("start", function (box, p, s) {
+      var types = Object.keys(KJ_KATA).filter(function (t) { return t !== p.kjType; });
+      var a = types[p.id % types.length], b = types[(p.id * 7 + 3) % types.length];
+      if (a === b) b = types[(p.id + 1) % types.length];
+      var opts = [p.kjType, a, b];
+      var mix = kjShuffle(3, p.id);
+      box.appendChild(el("p", { class: "kj-howto", text: "この問題の答案は、どの言葉から書き始めるとよいですか。" }));
+      var list = el("div", { class: "kj-choices" });
+      mix.forEach(function (oi) {
+        var t = opts[oi], cls = "kj-line";
+        if (s.picked != null) cls += t === p.kjType ? " ok" : t === s.picked ? " ng" : "";
+        list.appendChild(el("button", { class: cls, text: "「" + KJ_KATA[t].start + "」", onclick: function () {
+          if (s.picked != null) return;
+          s.picked = t;
+          if (t === p.kjType) kjSave(p, "start", true);
+          render();
+        } }));
+      });
+      box.appendChild(list);
+      if (s.picked != null) {
+        var k = KJ_KATA[p.kjType];
+        box.appendChild(el("div", { class: "result " + (s.picked === p.kjType ? "ok" : "ng"), text: (s.picked === p.kjType ? "正解！" : "ざんねん。") + "これは「" + p.kjType + "」の問題。流れ：" + k.flow }));
+        box.appendChild(el("p", { class: "kj-note", text: "答案例の1行目：" + kjLines(p)[0] }));
+      }
+    });
+  }
+
+  // 練習：流れを並べよう
+  function ktOrder() {
+    return ktFrame("order", function (box, p, s) {
+      var lines = kjLines(p), g = kjGroups(p);
+      if (!s.picked) { s.picked = []; s.miss = 0; s.shuffle = kjShuffle(lines.length, p.id); }
+      box.appendChild(el("p", { class: "kj-howto", text: "答案の行がばらばらです。1行目から順にタップして並べよう。「その式で使う数は、もう前の行で出ているか？」を考えるのがコツ。" }));
+      var sheet = el("div", { class: "kijutsu kj-sheet" });
+      s.picked.forEach(function (i, n) { sheet.appendChild(el("div", {}, [el("span", { class: "kj-no", text: String(n + 1) }), lines[i]])); });
+      var complete = s.picked.length === lines.length;
+      sheet.appendChild(complete ? el("div", { class: "kj-ans", text: "答え　" + p.kj.ans }) : el("div", { class: "kj-next", text: (s.picked.length + 1) + "行目は？ 下からえらぼう" }));
+      box.appendChild(sheet);
+      if (s.msg) box.appendChild(el("div", { class: "result ng", text: s.msg }));
+      if (complete) {
+        box.appendChild(el("div", { class: "result ok", text: "完成！" + (s.miss ? "（まちがい" + s.miss + "回）" : "（ノーミス）") + " この順番が考え方の流れです。" }));
+        return;
+      }
+      var choices = el("div", { class: "kj-choices" });
+      s.shuffle.forEach(function (i) {
+        if (s.picked.indexOf(i) >= 0) return;
+        choices.appendChild(el("button", { class: "kj-line", text: lines[i], onclick: function () {
+          var first = 0;
+          while (s.picked.indexOf(first) >= 0) first++;
+          if (g[i] === g[first]) {
+            s.picked.push(i);
+            s.msg = null;
+            if (s.picked.length === lines.length) kjSave(p, "order", true);
+          } else {
+            s.miss++;
+            s.msg = "その行は、まだ書けないよ。その式で使う数が、前の行で求められているかな？";
+          }
+          render();
+        } }));
+      });
+      box.appendChild(choices);
+    });
+  }
+
+  // 練習：式の答えをうめよう
+  function ktFill() {
+    return ktFrame("fill", function (box, p, s) {
+      var lines = kjLines(p);
+      if (!s.vals) s.vals = {};
+      box.appendChild(el("p", { class: "kj-howto", text: "式の答えの□をうめよう（計算はノートで）。前の行で出した数を、次の行で使っていることに注目。" }));
+      var sheet = el("div", { class: "kijutsu kj-sheet" }), oks = [];
+      lines.forEach(function (line, li) {
+        var row = el("div"), last = 0, m;
+        KJ_BLANK.lastIndex = 0;
+        while ((m = KJ_BLANK.exec(line))) {
+          var cut = m.index + m[0].length - m[1].length;
+          row.appendChild(document.createTextNode(line.slice(last, cut)));
+          var key = li + "_" + m.index;
+          var ok = Math.abs(parseAnswer(s.vals[key] || "") - parseAnswer(m[1])) < 1e-6;
+          oks.push(ok);
+          var inp = el("input", { type: "text", inputmode: "decimal", class: "kj-blank" + (s.checked ? (ok ? " ok" : " ng") : ""), "aria-label": (li + 1) + "行目の答え" });
+          inp.value = s.vals[key] || "";
+          (function (key) { inp.addEventListener("input", function (e) { s.vals[key] = e.target.value; }); })(key);
+          row.appendChild(inp);
+          last = m.index + m[0].length;
+        }
+        row.appendChild(document.createTextNode(line.slice(last)));
+        sheet.appendChild(row);
+      });
+      var allOk = oks.every(Boolean);
+      sheet.appendChild(el("div", { class: "kj-ans", text: "答え　" + (s.checked && allOk ? p.kj.ans : "？") }));
+      box.appendChild(sheet);
+      if (s.checked) box.appendChild(el("div", { class: "result " + (allOk ? "ok" : "ng"), text: allOk ? "全部正解！ 式の答えが次の式につながっていく流れをたしかめよう。" : oks.filter(Boolean).length + " / " + oks.length + " 正解。赤い□をもう一度計算しよう（分数は 2/5 のように入力）。" }));
+      box.appendChild(el("div", { class: "row" }, [el("button", { class: "btn primary", text: "□の答え合わせ", onclick: function () {
+        s.checked = true;
+        var good = true;
+        lines.forEach(function (line, li) {
+          var m;
+          KJ_BLANK.lastIndex = 0;
+          while ((m = KJ_BLANK.exec(line))) {
+            if (Math.abs(parseAnswer(s.vals[li + "_" + m.index] || "") - parseAnswer(m[1])) >= 1e-6) good = false;
+          }
+        });
+        if (good) kjSave(p, "fill", true);
+        render();
+      } })]));
+    });
+  }
+
+  // 練習：自分で書いて自己採点
+  function ktSelf() {
+    return ktFrame("self", function (box, p, s) {
+      var kata = window.KJ_KATA && KJ_KATA[p.kjType];
+      if (!s.checks) s.checks = [];
+      box.appendChild(el("ol", { class: "kj-howto" }, [
+        el("li", { text: "ノートに式と考え方を書こう。「何を求めたか」の言葉 ＋ 式 ＋（単位）を1行ずつ。" }),
+        el("li", { text: "書けたら「答案例を見る」を押して、自分の答案と見くらべよう。" }),
+        el("li", { text: "チェックリストで自己採点して、点数を記録しよう。" }),
+      ]));
+      var row = el("div", { class: "row" });
+      if (kata) row.appendChild(el("button", { class: "btn ghost", text: s.kata ? "書き出しのヒントをかくす" : "書き出しのヒントを見る", onclick: function () { s.kata = !s.kata; render(); } }));
+      row.appendChild(el("button", { class: "btn" + (s.shown ? " ghost" : " primary"), text: s.shown ? "答案例をかくす" : "書けた！ 答案例を見る", onclick: function () { s.shown = !s.shown; render(); } }));
+      box.appendChild(row);
+      if (s.kata && kata) {
+        box.appendChild(el("div", { class: "kata-hint" }, [
+          el("div", { html: "<b>" + p.kjType + "の書き出し</b>　「" + kata.start + "」" }),
+          el("div", { class: "kj-note", text: "流れ：" + kata.flow }),
+        ]));
+      }
+      if (!s.shown) return;
+      box.appendChild(kjSheet(kjLines(p), p.kj.ans));
+      var score = 0, list = el("div", { class: "kj-rubric" });
+      KJ_RUBRIC.forEach(function (t, i) {
+        if (s.checks[i]) score += 2;
+        var cb = el("input", { type: "checkbox" });
+        cb.checked = !!s.checks[i];
+        cb.addEventListener("change", function () { s.checks[i] = cb.checked; render(); });
+        list.appendChild(el("label", { class: "kj-check" }, [cb, el("span", { text: t + "（2点）" })]));
+      });
+      box.appendChild(el("h4", { text: "自己採点チェックリスト" }));
+      box.appendChild(list);
+      box.appendChild(el("div", { class: "row kj-score" }, [
+        el("span", { class: "kj-points", text: score + " / 10点" }),
+        el("button", { class: "btn primary", text: "この点数を記録する", onclick: function () {
+          kjSave(p, "self", Math.max(score, kjRec(p).self || 0));
+          s.saved = true;
+          render();
+        } }),
+      ]));
+      if (s.saved) box.appendChild(el("div", { class: "result ok", text: "記録しました（この問題の最高 " + kjRec(p).self + "点）。" + (score < 10 ? "チェックがつかなかったところに気をつけて、別の日にもう一度書いてみよう。" : "満点！ 別の問題にもチャレンジしよう。") }));
+    });
+  }
+
+  var KT_WIDGETS = { which: ktWhich, words: ktWords, start: ktStart, order: ktOrder, fill: ktFill, self: ktSelf };
 
   function renderExamTips() {
-    app.appendChild(el("p", { class: "lead", text: "出題のしくみと、記述形式の答案の書き方です。文章題の問題では、解説の最後に「記述の答案例」があります。" }));
-    EXAM_TIPS.forEach(function (t) {
-      app.appendChild(el("section", { class: "box" }, [el("h3", { text: t.title }), el("div", { html: t.html })]));
+    app.appendChild(el("p", { class: "lead", text: "記述（大問4・5）の答案の書き方を、説明を読んで、その場で練習しながら身につけよう。練習は上から順にむずかしくなります。" }));
+    // 目次
+    app.appendChild(el("div", { class: "filter kt-toc" }, EXAM_TIPS.map(function (t, i) {
+      return el("button", { class: "chip", text: (t.practice ? "✎ " : "") + t.title.replace(/（.*$/, ""), onclick: function () {
+        var n = document.getElementById("tip-" + i);
+        if (n) n.scrollIntoView({ behavior: "smooth", block: "start" });
+      } });
+    })));
+    EXAM_TIPS.forEach(function (t, i) {
+      var box = el("section", { class: "box", id: "tip-" + i }, [el("h3", { text: t.title }), el("div", { html: t.html })]);
+      if (t.practice && KT_WIDGETS[t.practice]) box.appendChild(KT_WIDGETS[t.practice]());
+      app.appendChild(box);
     });
   }
 
@@ -602,12 +928,13 @@
   // いま表示しているコーナー（濃度マスター / 難問チャレンジ）
   function currentSection() {
     if (state.view === "hard" || state.view === "guide") return "hard";
+    if (state.view === "examtips") return "kijutsu";
     if (EXAM_VIEWS.indexOf(state.view) >= 0) return "exam";
     if (state.view === "problem") return state.set === "std" ? "exam" : state.set;
     return "noudo";
   }
 
-  var EXAM_VIEWS = ["calc", "fill", "std", "mock", "examtips"];
+  var EXAM_VIEWS = ["calc", "fill", "std", "mock"];
 
   function render() {
     app.innerHTML = "";
@@ -637,7 +964,7 @@
 
   document.querySelectorAll(".section-tab").forEach(function (t) {
     t.addEventListener("click", function () {
-      state.view = { hard: "hard", exam: "calc" }[t.getAttribute("data-section")] || "list";
+      state.view = { hard: "hard", exam: "calc", kijutsu: "examtips" }[t.getAttribute("data-section")] || "list";
       render();
     });
   });

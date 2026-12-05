@@ -344,3 +344,65 @@ body[data-section="exam"] {
 .fi-stack { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; }
 .fi-bar { display: block; width: 72px; height: 2px; background: var(--text); }
 .fi-toggle { font-size: 0.9rem; padding: 4px 10px; }
+/* 記述トレーニング */
+.kj-train { border-color: var(--accent); }
+.kj-train h4 { margin: 12px 0 4px; }
+.kj-howto { margin: 4px 0 10px; font-size: 0.95rem; }
+.kj-note { color: var(--muted); font-size: 0.85rem; }
+.kj-sheet { margin-bottom: 10px; }
+.kj-sheet > div { padding: 3px 0; }
+.kj-no { display: inline-block; min-width: 1.6em; color: var(--accent); font-weight: bold; }
+.kj-next { color: var(--muted); border-top: 1px dashed var(--line); margin-top: 4px; }
+.kj-choices { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.kj-line {
+  text-align: left; background: var(--bg); border: 1.5px solid var(--line); border-radius: 8px; padding: 8px 12px;
+}
+.kj-line:hover { border-color: var(--accent); }
+.kj-blank {
+  width: 4.2em; margin: 0 2px; padding: 1px 4px; text-align: center; font: inherit;
+  border: 2px solid var(--text); border-radius: 4px; background: var(--panel); color: var(--text);
+}
+.kj-blank.ok { border-color: var(--ok); background: var(--ok-soft); }
+.kj-blank.ng { border-color: var(--ng); background: var(--ng-soft); }
+.kata-hint { background: var(--hint-soft); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+.kj-rubric { display: flex; flex-direction: column; gap: 4px; }
+.kj-check { display: flex; gap: 8px; align-items: flex-start; }
+.kj-check input { margin-top: 0.45em; width: 18px; height: 18px; flex-shrink: 0; }
+.kj-score { align-items: center; margin-top: 8px; }
+.kj-points { font-size: 1.3rem; font-weight: bold; color: var(--accent); margin-right: 8px; }
+
+/* 記述のコツ：わるい例とよい例 */
+.kj-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kj-bad, .kj-good { border-radius: 8px; padding: 8px 12px; }
+.kj-bad { background: var(--ng-soft); }
+.kj-good { background: var(--ok-soft); }
+@media (max-width: 560px) { .kj-compare { grid-template-columns: 1fr; } }
+.kata-row { padding: 6px 0; border-bottom: 1px solid var(--line); }
+
+/* 記述のコツの中の練習 */
+.box[id^="tip-"] { scroll-margin-top: 150px; }
+.kt-toc .chip { font-size: 0.8rem; padding: 2px 10px; }
+.kt-practice { margin-top: 12px; border: 2px solid var(--accent); border-radius: 10px; padding: 10px 12px; background: var(--bg); }
+.kt-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.kt-tag { background: var(--accent); color: #fff; font-size: 0.75rem; font-weight: bold; border-radius: 999px; padding: 0 8px; }
+.kt-head .kj-note { margin-left: auto; }
+.kt-q { background: var(--panel); border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; }
+.kt-nav { margin-top: 8px; }
+.kj-line.ok { border-color: var(--ok); background: var(--ok-soft); }
+.kj-line.ng { border-color: var(--ng); background: var(--ng-soft); }
+.kt-wline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.kt-select { font: inherit; max-width: 100%; padding: 2px 4px; border: 2px solid var(--text); border-radius: 4px; background: var(--panel); color: var(--text); }
+.kt-select.ok { border-color: var(--ok); background: var(--ok-soft); }
+.kt-select.ng { border-color: var(--ng); background: var(--ng-soft); }
+
+/* 記述のコツは紫で区別する */
+body[data-section="kijutsu"] {
+  --accent: #7c3aed;
+  --accent-soft: #f1eafe;
+}
+@media (prefers-color-scheme: dark) {
+  body[data-section="kijutsu"] {
+    --accent: #b794ff;
+    --accent-soft: #2e2346;
+  }
+}
