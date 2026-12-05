@@ -878,20 +878,76 @@
 
   var KT_WIDGETS = { which: ktWhich, words: ktWords, start: ktStart, order: ktOrder, fill: ktFill, self: ktSelf };
 
+  // 練習の6ステップ（上から順にむずかしくなる）
+  var KT_STEPS = [
+    { key: "which", title: "よい書き方はどっち？", desc: "2つの書き方から、よいほうを選ぶ。理由も読もう。" },
+    { key: "words", title: "言葉をおぎなおう", desc: "式だけの答案に、「何を求めたか」の言葉を入れる。" },
+    { key: "start", title: "書き出しを選ぼう", desc: "問題の種類に合う、1行目の言葉（型）を選ぶ。" },
+    { key: "order", title: "流れを並べよう", desc: "ばらばらの答案の行を、考え方の順に並べる。" },
+    { key: "fill", title: "式の答えをうめよう", desc: "答案例の式の答えを□にうめる。" },
+    { key: "self", title: "自分で書いて自己採点", desc: "何も見ずにノートに書き、答案例と見くらべて10点満点で採点。" },
+  ];
+
   function renderExamTips() {
-    app.appendChild(el("p", { class: "lead", text: "記述（大問4・5）の答案の書き方を、説明を読んで、その場で練習しながら身につけよう。練習は上から順にむずかしくなります。" }));
-    // 目次
-    app.appendChild(el("div", { class: "filter kt-toc" }, EXAM_TIPS.map(function (t, i) {
-      return el("button", { class: "chip", text: (t.practice ? "✎ " : "") + t.title.replace(/（.*$/, ""), onclick: function () {
+    app.appendChild(el("p", { class: "lead", text: "記述（大問4・5）の答案の書き方を、「書き方」で読んで、「練習」でたしかめよう。" }));
+    // まずはこれだけ：答案の5つのルール（自己採点のチェックと同じ）
+    app.appendChild(el("section", { class: "box kj-rules" }, [
+      el("h3", { text: "まずはこれだけ！ 答案の5つのルール" }),
+      el("ol", {}, KJ_RUBRIC.map(function (t) { return el("li", { text: t }); })),
+      el("div", { class: "kj-note", text: "例：20分間にふえた人数は　20 × 20 ＝ 400（人）　→　最後に「答え　（1）600人」" }),
+    ]));
+    var list = EXAM_TIPS.filter(function (t) { return !t.tab; });
+    app.appendChild(kjToc(list));
+    list.forEach(function (t, i) { app.appendChild(kjTipBox(t, i)); });
+    app.appendChild(el("div", { class: "row pager" }, [
+      el("button", { class: "btn primary", text: "練習に進む →", onclick: function () { state.view = "kjpractice"; render(); window.scrollTo(0, 0); } }),
+    ]));
+  }
+
+  function renderKjRef() {
+    app.appendChild(el("p", { class: "lead", text: "答案を書くときに見返す資料です。問題の種類ごとの書き出し（型）と、よく出る考え方・単位をまとめました。" }));
+    var list = EXAM_TIPS.filter(function (t) { return t.tab === "ref"; });
+    app.appendChild(kjToc(list));
+    list.forEach(function (t, i) { app.appendChild(kjTipBox(t, i)); });
+  }
+
+  function kjToc(list) {
+    return el("div", { class: "filter kt-toc" }, list.map(function (t, i) {
+      return el("button", { class: "chip", text: t.title.replace(/（.*$/, ""), onclick: function () {
         var n = document.getElementById("tip-" + i);
         if (n) n.scrollIntoView({ behavior: "smooth", block: "start" });
       } });
-    })));
-    EXAM_TIPS.forEach(function (t, i) {
-      var box = el("section", { class: "box", id: "tip-" + i }, [el("h3", { text: t.title }), el("div", { html: t.html })]);
-      if (t.practice && KT_WIDGETS[t.practice]) box.appendChild(KT_WIDGETS[t.practice]());
-      app.appendChild(box);
+    }));
+  }
+  function kjTipBox(t, i) {
+    return el("section", { class: "box", id: "tip-" + i }, [el("h3", { text: t.title }), el("div", { html: t.html })]);
+  }
+
+  // 練習：ステップを選んで、1つずつ取り組む
+  function renderKjPractice() {
+    var cur = state.ktStep || "which";
+    app.appendChild(el("p", { class: "lead", text: "6つのステップで、上から順にむずかしくなります。どのステップも、はじめの2問は大問4・5の類題、そのあとは（1）（2）（3）と続く入試型の難問です。" }));
+    var steps = el("div", { class: "kt-steps" });
+    KT_STEPS.forEach(function (st, i) {
+      steps.appendChild(el("button", { class: "kt-step" + (st.key === cur ? " active" : ""), onclick: function () { state.ktStep = st.key; render(); } }, [
+        el("span", { class: "kt-step-no", text: String(i + 1) }),
+        el("span", { class: "kt-step-title", text: st.title }),
+      ]));
     });
+    app.appendChild(steps);
+    var idx = 0;
+    KT_STEPS.forEach(function (st, i) { if (st.key === cur) idx = i; });
+    var step = KT_STEPS[idx];
+    var box = el("section", { class: "box kt-step-box" }, [
+      el("h3", { text: "ステップ" + (idx + 1) + "　" + step.title }),
+      el("p", { class: "kj-howto", text: step.desc }),
+    ]);
+    box.appendChild(KT_WIDGETS[step.key]());
+    app.appendChild(box);
+    var nav = el("div", { class: "row pager" });
+    if (idx > 0) nav.appendChild(el("button", { class: "btn ghost", text: "← ステップ" + idx, onclick: function () { state.ktStep = KT_STEPS[idx - 1].key; render(); window.scrollTo(0, 0); } }));
+    if (idx < KT_STEPS.length - 1) nav.appendChild(el("button", { class: "btn primary", text: "ステップ" + (idx + 2) + "へ →", onclick: function () { state.ktStep = KT_STEPS[idx + 1].key; render(); window.scrollTo(0, 0); } }));
+    app.appendChild(nav);
   }
 
   // ---------- コツ ----------
@@ -925,7 +981,7 @@
   // いま表示しているコーナー（濃度マスター / 難問チャレンジ）
   function currentSection() {
     if (state.view === "hard" || state.view === "guide") return "hard";
-    if (state.view === "examtips") return "kijutsu";
+    if (state.view === "examtips" || state.view === "kjpractice" || state.view === "kjref") return "kijutsu";
     if (EXAM_VIEWS.indexOf(state.view) >= 0) return "exam";
     if (state.view === "problem") return state.set === "std" ? "exam" : state.set;
     return "noudo";
@@ -956,6 +1012,8 @@
     else if (state.view === "std") renderList("std");
     else if (state.view === "mock") renderMock();
     else if (state.view === "examtips") renderExamTips();
+    else if (state.view === "kjpractice") renderKjPractice();
+    else if (state.view === "kjref") renderKjRef();
     else renderProblem();
   }
 
