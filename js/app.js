@@ -645,7 +645,7 @@
   // 問題を使う練習の外わく（問題文・別の問題へ・できた数）
   function ktFrame(key, body) {
     var s = ktState(key);
-    var list = kjList().filter(KT_FILTER[key] || function () { return true; });
+    var list = (window.KJ_EXAMPLES || []).concat(kjList()).filter(KT_FILTER[key] || function () { return true; });
     var p = list[s.i % list.length];
     var done = list.filter(function (q) { var r = kjRec(q); return key === "self" ? r.self != null : r[key]; }).length;
     var box = el("div", { class: "kt-practice" }, [
@@ -656,7 +656,7 @@
       ]),
       el("div", { class: "kt-q" }, [
         el("div", { class: "kj-note", text: "問題 " + ((s.i % list.length) + 1) + " / " + list.length + "　" + p.title + (kjRec(p)[key] != null && kjRec(p)[key] !== false ? "　✔" : "") }),
-        el("div", { text: p.question }),
+        p.id >= 900 ? el("div", { html: p.question.replace(/（(\d)）/g, "<br>（$1）") }) : el("div", { text: p.question }),
         figure(p.fig),
       ]),
     ]);
@@ -697,7 +697,7 @@
     return ktFrame("words", function (box, p, s) {
       var lines = kjLines(p), parts = lines.map(kjSplit);
       var choices = [];
-      parts.forEach(function (x) { if (x) choices.push(x.words); });
+      parts.forEach(function (x) { if (x && choices.indexOf(x.words) < 0) choices.push(x.words); });
       var order = kjShuffle(choices.length, p.id + 7);
       if (!s.sel) s.sel = {};
       box.appendChild(el("p", { class: "kj-howto", text: "式だけの答案です。それぞれの式の前に入る言葉を選ぼう。" }));
