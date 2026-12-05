@@ -584,9 +584,6 @@
     "最後に「答え」を単位つきで書いた",
   ];
 
-  function kjList() {
-    return window.STD_PROBLEMS.filter(function (p) { return p.kj; });
-  }
   function kjRec(p) {
     return record[KJ_PREFIX + p.id] || {};
   }
@@ -645,7 +642,7 @@
   // 問題を使う練習の外わく（問題文・別の問題へ・できた数）
   function ktFrame(key, body) {
     var s = ktState(key);
-    var list = (window.KJ_EXAMPLES || []).concat(kjList()).filter(KT_FILTER[key] || function () { return true; });
+    var list = (window.KJ_EXAMPLES || []).concat(window.KJ_HARD || []).filter(KT_FILTER[key] || function () { return true; });
     var p = list[s.i % list.length];
     var done = list.filter(function (q) { var r = kjRec(q); return key === "self" ? r.self != null : r[key]; }).length;
     var box = el("div", { class: "kt-practice" }, [
