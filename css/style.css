@@ -406,3 +406,30 @@ body[data-section="kijutsu"] {
     --accent-soft: #2e2346;
   }
 }
+
+/* 記述のコツ：まずはこれだけ（5つのルール） */
+.kj-rules { border: 2px solid var(--accent); background: var(--accent-soft); margin-bottom: 14px; }
+.kj-rules ol { margin: 4px 0 8px; padding-left: 1.6em; }
+.kj-rules li { padding: 2px 0; font-weight: bold; }
+
+/* 記述のコツ：型の一覧 */
+.kata-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+@media (max-width: 640px) { .kata-list { grid-template-columns: 1fr; } }
+.kata-list .kata-row { display: grid; grid-template-columns: 6.5em 1fr; gap: 8px; }
+.kata-name { font-weight: bold; color: var(--accent); }
+.kata-start { font-weight: bold; }
+
+/* 記述のコツ：練習のステップ */
+.kt-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+@media (max-width: 560px) { .kt-steps { grid-template-columns: repeat(2, 1fr); } }
+.kt-step {
+  display: flex; align-items: center; gap: 8px; text-align: left; font: inherit; font-size: 0.9rem; cursor: pointer;
+  background: var(--panel); color: var(--text); border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 10px;
+}
+.kt-step:hover { border-color: var(--accent); }
+.kt-step.active { border-color: var(--accent); background: var(--accent-soft); font-weight: bold; }
+.kt-step-no {
+  flex-shrink: 0; width: 1.8em; height: 1.8em; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--accent); color: #fff; font-weight: bold; font-size: 0.85rem;
+}
+.kt-step-box .kt-tag, .kt-step-box .kt-head > b { display: none; }
